@@ -1,6 +1,13 @@
 package com.justlive.app
 
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.camera.view.PreviewView
+import androidx.camera.view.LifecycleCameraController
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -51,6 +58,15 @@ fun JustLiveHome() {
     var selectedChannel by remember { mutableStateOf<YoutubeChannel?>(null) }
     var showChannels by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var cameraGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val cameraController = remember { LifecycleCameraController(context) }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        cameraGranted = granted
+        notice = if (granted) "Camera permission granted." else "Camera permission denied. Settings se Camera permission allow karein."
+    }
     var notice by remember { mutableStateOf("Connect your YouTube account to load its channels.") }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
@@ -103,7 +119,10 @@ fun JustLiveHome() {
                 if (!token.isNullOrBlank()) loadChannels(token)
                 else { busy = false; notice = "YouTube permission nahi mili. Dobara connect karein." }
             } catch (e: Exception) { busy = false; notice = "Authorization failed: ${e.message}" }
-        } else { busy = false; notice = "Google/YouTube authorization cancel hui." }
+        } else {
+            busy = false
+            notice = "Google authorization cancel hui (result code: " + result.resultCode + "). Sirf configured test account abusaif90042@gmail.com select karke dobara try karein."
+        }
     }
 
     fun connectYoutube() {
@@ -142,10 +161,31 @@ fun JustLiveHome() {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("STREAM SOURCE", color = Color.LightGray, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = source == "Camera", onClick = { source = "Camera"; notice = "Camera selected." }, label = { Text("Camera") })
+                        FilterChip(selected = source == "Camera", onClick = { source = "Camera"; if (cameraGranted) notice = "Camera selected." else cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }, label = { Text("Camera") })
                         FilterChip(selected = source == "Gallery Video", onClick = { videoPicker.launch("video/*") }, label = { Text("Gallery Video") })
                     }
                     Text(if (videoUri != null) "Gallery video selected" else "$source selected", color = Color.Gray, fontSize = 12.sp)
+                    if (source == "Camera") {
+                        if (!cameraGranted) {
+                            OutlinedButton(onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                                Text("Allow camera access")
+                            }
+                        } else {
+                            AndroidView(
+                                factory = { viewContext ->
+                                    PreviewView(viewContext).apply {
+                                        scaleType = PreviewView.ScaleType.FILL_CENTER
+                                        controller = cameraController
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(220.dp),
+                                update = { it.controller = cameraController }
+                            )
+                            LaunchedEffect(cameraController, lifecycleOwner) {
+                                cameraController.bindToLifecycle(lifecycleOwner)
+                            }
+                        }
+                    }
                 }
             }
 
