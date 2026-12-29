@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +74,12 @@ fun JustLiveHome() {
         notice = if (granted) "Camera permission granted." else "Camera permission denied. Settings se Camera permission allow karein."
     }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    LaunchedEffect(cameraOn, frontCamera, cameraGranted, lifecycleOwner) {
+        if (cameraOn && cameraGranted) {
+            cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+            cameraController.bindToLifecycle(lifecycleOwner)
+        } else cameraController.unbind()
+    }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) { videoUri = uri; source = "Gallery Video"; notice = "Gallery video selected." }
@@ -132,12 +136,10 @@ fun JustLiveHome() {
         }
     }
 
-    fun connectYoutube(account: Account? = null) {
+    fun connectYoutube() {
         busy = true
-        notice = if (account == null) "Google se YouTube access maanga ja raha hai…" else "Connecting ${account.name}…"
-        val builder = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE)))
-        if (account != null) builder.setAccount(account)
-        val request = builder.build()
+        notice = "Google account chooser khul raha hai…"
+        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE))).build()
         Identity.getAuthorizationClient(context).authorize(request)
             .addOnSuccessListener { result ->
                 if (result.hasResolution() && result.pendingIntent != null) {
@@ -189,7 +191,6 @@ fun JustLiveHome() {
                                 OutlinedButton(onClick = {
                                     frontCamera = !frontCamera
                                     cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                                    if (cameraOn) cameraController.bindToLifecycle(lifecycleOwner)
                                 }, enabled = cameraOn) { Text(if (frontCamera) "Front camera" else "Back camera") }
                             }
                             if (cameraOn) {
