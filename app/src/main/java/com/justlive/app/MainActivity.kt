@@ -112,7 +112,7 @@ fun JustLiveHome() {
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE)))
             .build()
-        Authorization.getAuthorizationClient(context).authorize(request)
+        Identity.getAuthorizationClient(context).authorize(request)
             .addOnSuccessListener { result ->
                 if (result.hasResolution() && result.pendingIntent != null) {
                     try {
