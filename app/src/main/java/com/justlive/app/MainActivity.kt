@@ -1,10 +1,14 @@
 package com.justlive.app
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,6 +20,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Authorization
+import com.google.android.gms.common.api.Scope
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
+
+data class YoutubeChannel(val id: String, val title: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,30 +40,93 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun JustLiveHome() {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var source by remember { mutableStateOf("Camera") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var thumbnailUri by remember { mutableStateOf<Uri?>(null) }
-    var notice by remember { mutableStateOf("Connect your YouTube account to prepare a broadcast.") }
+    var accessToken by remember { mutableStateOf<String?>(null) }
+    var channels by remember { mutableStateOf<List<YoutubeChannel>>(emptyList()) }
+    var selectedChannel by remember { mutableStateOf<YoutubeChannel?>(null) }
+    var showChannels by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("Connect your YouTube account to load its channels.") }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
-    val videoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            videoUri = uri
-            source = "Gallery Video"
-            notice = "Video selected. YouTube streaming connection is the next setup step."
-        }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) { videoUri = uri; source = "Gallery Video"; notice = "Gallery video selected." }
+    }
+    val thumbnailPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) { thumbnailUri = uri; notice = "Thumbnail selected." }
     }
 
-    val thumbnailPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            thumbnailUri = uri
-            notice = "Thumbnail selected."
-        }
+    fun loadChannels(token: String) {
+        busy = true
+        notice = "YouTube channels loading…"
+        Thread {
+            try {
+                val connection = (URL("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true").openConnection() as HttpURLConnection)
+                connection.requestMethod = "GET"
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val items = JSONObject(response).optJSONArray("items")
+                val result = mutableListOf<YoutubeChannel>()
+                if (items != null) for (i in 0 until items.length()) {
+                    val item = items.getJSONObject(i)
+                    result.add(YoutubeChannel(item.optString("id"), item.getJSONObject("snippet").optString("title")))
+                }
+                mainHandler.post {
+                    busy = false
+                    accessToken = token
+                    channels = result
+                    if (result.isEmpty()) notice = "Is Google account par koi YouTube channel nahi mila."
+                    else { selectedChannel = result.first(); notice = "${result.size} channel(s) loaded. Apna channel select karein."; showChannels = true }
+                }
+            } catch (e: Exception) {
+                mainHandler.post { busy = false; notice = "Channel load failed: ${e.message ?: "Please try again."}" }
+            }
+        }.start()
+    }
+
+    val authorizationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            try {
+                val authResult = Authorization.getAuthorizationClient(context)
+                    .getAuthorizationResultFromIntent(result.data ?: Intent())
+                val token = authResult.accessToken
+                if (!token.isNullOrBlank()) loadChannels(token)
+                else { busy = false; notice = "YouTube permission nahi mili. Dobara connect karein." }
+            } catch (e: Exception) { busy = false; notice = "Authorization failed: ${e.message}" }
+        } else { busy = false; notice = "Google/YouTube authorization cancel hui." }
+    }
+
+    fun connectYoutube() {
+        busy = true
+        notice = "Google se YouTube access maanga ja raha hai…"
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE)))
+            .build()
+        Authorization.getAuthorizationClient(context).authorize(request)
+            .addOnSuccessListener { result ->
+                if (result.hasResolution() && result.pendingIntent != null) {
+                    try {
+                        authorizationLauncher.launch(
+                            IntentSenderRequest.Builder(result.pendingIntent!!).build()
+                        )
+                    } catch (e: Exception) { busy = false; notice = "Google sign-in start nahi hua: ${e.message}" }
+                } else {
+                    val token = result.accessToken
+                    if (!token.isNullOrBlank()) loadChannels(token)
+                    else { busy = false; notice = "YouTube access token nahi mila. Dobara try karein." }
+                }
+            }
+            .addOnFailureListener { e -> busy = false; notice = "Google connection failed: ${e.message ?: "Try again."}" }
     }
 
     val bg = Color(0xFF10131D)
@@ -57,75 +134,61 @@ fun JustLiveHome() {
     val accent = Color(0xFFFF3040)
 
     MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = panel)) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(bg).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
-        ) {
+        Column(Modifier.fillMaxSize().background(bg).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("JUST LIVE", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
             Text("Your YouTube Live Studio", color = Color.LightGray)
 
             Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("STREAM SOURCE", color = Color.LightGray, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = source == "Camera", onClick = {
-                            source = "Camera"
-                            notice = "Camera source selected. Camera broadcast integration is not connected yet."
-                        }, label = { Text("Camera") })
-                        FilterChip(selected = source == "Gallery Video", onClick = {
-                            source = "Gallery Video"
-                            videoPicker.launch("video/*")
-                        }, label = { Text("Gallery Video") })
+                        FilterChip(selected = source == "Camera", onClick = { source = "Camera"; notice = "Camera selected." }, label = { Text("Camera") })
+                        FilterChip(selected = source == "Gallery Video", onClick = { videoPicker.launch("video/*") }, label = { Text("Gallery Video") })
                     }
-                    Text(
-                        if (videoUri != null) "Gallery video selected" else if (source == "Camera") "Camera selected" else "Choose a video from your gallery.",
-                        color = Color.Gray, fontSize = 12.sp
-                    )
+                    Text(if (videoUri != null) "Gallery video selected" else "$source selected", color = Color.Gray, fontSize = 12.sp)
                 }
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("YOUTUBE CHANNEL", color = Color.LightGray, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = {
-                        notice = "Google sign-in and channel selection are being connected."
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Connect YouTube channel")
+                    OutlinedButton(onClick = { connectYoutube() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (busy) "Connecting…" else if (accessToken == null) "Connect YouTube channel" else "Refresh channels")
                     }
-                    Text("Sign in to choose which channel will go live.", color = Color.Gray, fontSize = 12.sp)
+                    if (selectedChannel != null) {
+                        Text("Selected: ${selectedChannel!!.title}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        OutlinedButton(onClick = { showChannels = true }, modifier = Modifier.fillMaxWidth()) { Text("Choose another channel") }
+                    }
+                    Text(notice, color = Color.Gray, fontSize = 12.sp)
                 }
             }
 
-            OutlinedTextField(
-                value = title, onValueChange = { title = it },
-                label = { Text("Live title") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = description, onValueChange = { description = it },
-                label = { Text("Live description") }, minLines = 3,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedButton(
-                onClick = { thumbnailPicker.launch("image/*") },
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Live title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Live description") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = { thumbnailPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (thumbnailUri == null) "Add thumbnail" else "Change thumbnail")
             }
-
-            Text(notice, color = Color.LightGray, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
-            Button(
-                onClick = { notice = "Live is not available yet. YouTube login and video broadcast integration must be completed first." },
-                enabled = false,
-                modifier = Modifier.fillMaxWidth().height(54.dp)
-            ) {
+            Button(onClick = { notice = "Live broadcast engine abhi integrate hona baaki hai." }, enabled = false, modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Text("GO LIVE", fontWeight = FontWeight.Bold)
             }
-            Text(
-                "Setup build: media selection is ready; YouTube sign-in and live broadcasting are still being integrated.",
-                color = Color.Gray, fontSize = 11.sp
+            Text("YouTube account/channel connection added. Live broadcast engine is still pending.", color = Color.Gray, fontSize = 11.sp)
+        }
+
+        if (showChannels) {
+            AlertDialog(
+                onDismissRequest = { showChannels = false },
+                title = { Text("Select YouTube channel") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        channels.forEach { channel ->
+                            TextButton(onClick = { selectedChannel = channel; showChannels = false; notice = "Selected: ${channel.title}" }) {
+                                Text(channel.title, color = Color.White)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showChannels = false }) { Text("Done") } }
             )
         }
     }
