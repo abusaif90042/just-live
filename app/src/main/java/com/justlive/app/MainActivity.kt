@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -177,13 +179,13 @@ fun JustLiveHome() {
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
-                                    cameraOn = !cameraOn
-                                    if (cameraOn) {
-                                        cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                                        cameraController.bindToLifecycle(lifecycleOwner)
-                                    } else cameraController.unbind()
-                                }) { Text(if (cameraOn) "Turn camera off" else "Turn camera on") }
+                                IconButton(onClick = {
+                                    cameraOn = false
+                                    cameraController.unbind()
+                                    notice = "Camera off."
+                                }, enabled = cameraOn) {
+                                    Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
+                                }
                                 OutlinedButton(onClick = {
                                     frontCamera = !frontCamera
                                     cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
