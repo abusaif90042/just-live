@@ -8,6 +8,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.camera.view.PreviewView
 import androidx.camera.view.LifecycleCameraController
+import androidx.camera.core.CameraSelector
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -59,6 +62,10 @@ fun JustLiveHome() {
     var showChannels by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("Connect your YouTube account to load its channels.") }
+    var cameraOn by remember { mutableStateOf(false) }
+    var frontCamera by remember { mutableStateOf(false) }
+    var googleAccounts by remember { mutableStateOf(emptyList<Account>()) }
+    var showGoogleAccounts by remember { mutableStateOf(false) }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -125,12 +132,12 @@ fun JustLiveHome() {
         }
     }
 
-    fun connectYoutube() {
+    fun connectYoutube(account: Account? = null) {
         busy = true
-        notice = "Google se YouTube access maanga ja raha hai…"
-        val request = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE)))
-            .build()
+        notice = if (account == null) "Google se YouTube access maanga ja raha hai…" else "Connecting ${account.name}…"
+        val builder = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE)))
+        if (account != null) builder.setAccount(account)
+        val request = builder.build()
         Identity.getAuthorizationClient(context).authorize(request)
             .addOnSuccessListener { result ->
                 if (result.hasResolution() && result.pendingIntent != null) {
@@ -161,8 +168,8 @@ fun JustLiveHome() {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("STREAM SOURCE", color = Color.LightGray, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = source == "Camera", onClick = { source = "Camera"; if (cameraGranted) notice = "Camera selected." else cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }, label = { Text("Camera") })
-                        FilterChip(selected = source == "Gallery Video", onClick = { videoPicker.launch("video/*") }, label = { Text("Gallery Video") })
+                        FilterChip(selected = source == "Camera", onClick = { source = "Camera"; if (cameraGranted) { cameraOn = true; notice = "Camera selected." } else cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }, label = { Text("Camera") })
+                        FilterChip(selected = source == "Gallery Video", onClick = { cameraOn = false; cameraController.unbind(); videoPicker.launch("video/*") }, label = { Text("Gallery Video") })
                     }
                     Text(if (videoUri != null) "Gallery video selected" else "$source selected", color = Color.Gray, fontSize = 12.sp)
                     if (source == "Camera") {
@@ -171,18 +178,29 @@ fun JustLiveHome() {
                                 Text("Allow camera access")
                             }
                         } else {
-                            AndroidView(
-                                factory = { viewContext ->
-                                    PreviewView(viewContext).apply {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    cameraOn = !cameraOn
+                                    if (cameraOn) {
+                                        cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                                        cameraController.bindToLifecycle(lifecycleOwner)
+                                    } else cameraController.unbind()
+                                }) { Text(if (cameraOn) "Turn camera off" else "Turn camera on") }
+                                OutlinedButton(onClick = {
+                                    frontCamera = !frontCamera
+                                    cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                                    if (cameraOn) cameraController.bindToLifecycle(lifecycleOwner)
+                                }, enabled = cameraOn) { Text(if (frontCamera) "Front camera" else "Back camera") }
+                            }
+                            if (cameraOn) {
+                                AndroidView(
+                                    factory = { viewContext -> PreviewView(viewContext).apply {
                                         scaleType = PreviewView.ScaleType.FILL_CENTER
                                         controller = cameraController
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().height(220.dp),
-                                update = { it.controller = cameraController }
-                            )
-                            LaunchedEffect(cameraController, lifecycleOwner) {
-                                cameraController.bindToLifecycle(lifecycleOwner)
+                                    } },
+                                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                                    update = { it.controller = cameraController }
+                                )
                             }
                         }
                     }
@@ -192,7 +210,10 @@ fun JustLiveHome() {
             Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("YOUTUBE CHANNEL", color = Color.LightGray, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = { connectYoutube() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = {
+                        googleAccounts = AccountManager.get(context).getAccountsByType("com.google").toList()
+                        showGoogleAccounts = true
+                    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (busy) "Connecting…" else if (accessToken == null) "Connect YouTube channel" else "Refresh channels")
                     }
                     if (selectedChannel != null) {
@@ -213,6 +234,24 @@ fun JustLiveHome() {
                 Text("GO LIVE", fontWeight = FontWeight.Bold)
             }
             Text("YouTube account/channel connection added. Live broadcast engine is still pending.", color = Color.Gray, fontSize = 11.sp)
+        }
+
+        if (showGoogleAccounts) {
+            AlertDialog(
+                onDismissRequest = { showGoogleAccounts = false },
+                title = { Text("Choose Google account") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (googleAccounts.isEmpty()) Text("Phone mein Google account nahi mila.")
+                        googleAccounts.forEach { account ->
+                            TextButton(onClick = { showGoogleAccounts = false; connectYoutube(account) }) {
+                                Text(account.name, color = Color.White)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showGoogleAccounts = false }) { Text("Cancel") } }
+            )
         }
 
         if (showChannels) {
