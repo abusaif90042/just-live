@@ -58,6 +58,7 @@ fun JustLiveHome() {
     var selectedChannel by remember { mutableStateOf<YoutubeChannel?>(null) }
     var showChannels by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("Connect your YouTube account to load its channels.") }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -67,7 +68,6 @@ fun JustLiveHome() {
         cameraGranted = granted
         notice = if (granted) "Camera permission granted." else "Camera permission denied. Settings se Camera permission allow karein."
     }
-    var notice by remember { mutableStateOf("Connect your YouTube account to load its channels.") }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
