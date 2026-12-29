@@ -9,8 +9,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.camera.view.PreviewView
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.core.CameraSelector
-import android.accounts.Account
-import android.accounts.AccountManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -24,6 +22,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -64,8 +64,6 @@ fun JustLiveHome() {
     var notice by remember { mutableStateOf("Connect your YouTube account to load its channels.") }
     var cameraOn by remember { mutableStateOf(false) }
     var frontCamera by remember { mutableStateOf(false) }
-    var googleAccounts by remember { mutableStateOf(emptyList<Account>()) }
-    var showGoogleAccounts by remember { mutableStateOf(false) }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -210,10 +208,7 @@ fun JustLiveHome() {
             Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("YOUTUBE CHANNEL", color = Color.LightGray, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = {
-                        googleAccounts = AccountManager.get(context).getAccountsByType("com.google").toList()
-                        showGoogleAccounts = true
-                    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { connectYoutube() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (busy) "Connecting…" else if (accessToken == null) "Connect YouTube channel" else "Refresh channels")
                     }
                     if (selectedChannel != null) {
@@ -234,24 +229,6 @@ fun JustLiveHome() {
                 Text("GO LIVE", fontWeight = FontWeight.Bold)
             }
             Text("YouTube account/channel connection added. Live broadcast engine is still pending.", color = Color.Gray, fontSize = 11.sp)
-        }
-
-        if (showGoogleAccounts) {
-            AlertDialog(
-                onDismissRequest = { showGoogleAccounts = false },
-                title = { Text("Choose Google account") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (googleAccounts.isEmpty()) Text("Phone mein Google account nahi mila.")
-                        googleAccounts.forEach { account ->
-                            TextButton(onClick = { showGoogleAccounts = false; connectYoutube(account) }) {
-                                Text(account.name, color = Color.White)
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showGoogleAccounts = false }) { Text("Cancel") } }
-            )
         }
 
         if (showChannels) {
