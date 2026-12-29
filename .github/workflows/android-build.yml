@@ -28,6 +28,10 @@ jobs:
           key: just-live-debug-signing-v1
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Verify APK signature entries
+        run: |
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'META-INF/(MANIFEST.MF|[^/]+\\.(SF|RSA|DSA))' || true
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q 'META-INF/MANIFEST.MF' || { echo "V1 APK signature missing"; exit 1; }
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
