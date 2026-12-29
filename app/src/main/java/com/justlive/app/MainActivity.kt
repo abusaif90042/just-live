@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Authorization
+import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -97,7 +97,7 @@ fun JustLiveHome() {
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             try {
-                val authResult = Authorization.getAuthorizationClient(context)
+                val authResult = Identity.getAuthorizationClient(context)
                     .getAuthorizationResultFromIntent(result.data ?: Intent())
                 val token = authResult.accessToken
                 if (!token.isNullOrBlank()) loadChannels(token)
@@ -117,7 +117,7 @@ fun JustLiveHome() {
                 if (result.hasResolution() && result.pendingIntent != null) {
                     try {
                         authorizationLauncher.launch(
-                            IntentSenderRequest.Builder(result.pendingIntent!!).build()
+                            IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build()
                         )
                     } catch (e: Exception) { busy = false; notice = "Google sign-in start nahi hua: ${e.message}" }
                 } else {
