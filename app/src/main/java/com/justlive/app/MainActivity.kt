@@ -1,6 +1,8 @@
 package com.justlive.app
 
 import android.content.Intent
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -69,6 +71,15 @@ fun JustLiveHome() {
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraController = remember { LifecycleCameraController(context) }
+    val accountPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val accountName = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        if (result.resultCode == android.app.Activity.RESULT_OK && !accountName.isNullOrBlank()) {
+            connectYoutube(Account(accountName, "com.google"))
+        } else {
+            busy = false
+            notice = "Google account select nahi hua. Account picker se apna Gmail chunein."
+        }
+    }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraGranted = granted
         notice = if (granted) "Camera permission granted." else "Camera permission denied. Settings se Camera permission allow karein."
@@ -136,10 +147,10 @@ fun JustLiveHome() {
         }
     }
 
-    fun connectYoutube() {
+    fun connectYoutube(account: Account) {
         busy = true
-        notice = "Google account chooser khul raha hai…"
-        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE))).build()
+        notice = "${account.name} se YouTube permission maangi ja rahi hai…"
+        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(YOUTUBE_SCOPE))).setAccount(account).build()
         Identity.getAuthorizationClient(context).authorize(request)
             .addOnSuccessListener { result ->
                 if (result.hasResolution() && result.pendingIntent != null) {
@@ -194,14 +205,19 @@ fun JustLiveHome() {
                                 }, enabled = cameraOn) { Text(if (frontCamera) "Front camera" else "Back camera") }
                             }
                             if (cameraOn) {
-                                AndroidView(
-                                    factory = { viewContext -> PreviewView(viewContext).apply {
-                                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                                        controller = cameraController
-                                    } },
-                                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                                    update = { it.controller = cameraController }
-                                )
+                                Box {
+                                    AndroidView(
+                                        factory = { viewContext -> PreviewView(viewContext).apply {
+                                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                                            controller = cameraController
+                                        } },
+                                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                                        update = { it.controller = cameraController }
+                                    )
+                                    IconButton(onClick = { cameraOn = false; cameraController.unbind(); notice = "Camera off." }, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(6.dp)) {
+                                        Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
+                                    }
+                                }
                             }
                         }
                     }
@@ -211,7 +227,11 @@ fun JustLiveHome() {
             Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("YOUTUBE CHANNEL", color = Color.LightGray, fontWeight = FontWeight.Bold)
-                    OutlinedButton(onClick = { connectYoutube() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = {
+                        busy = true
+                        val choose = AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)
+                        accountPickerLauncher.launch(choose)
+                    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (busy) "Connecting…" else if (accessToken == null) "Connect YouTube channel" else "Refresh channels")
                     }
                     if (selectedChannel != null) {
