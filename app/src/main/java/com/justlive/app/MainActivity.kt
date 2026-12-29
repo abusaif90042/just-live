@@ -71,15 +71,6 @@ fun JustLiveHome() {
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraController = remember { LifecycleCameraController(context) }
-    val accountPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val accountName = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
-        if (result.resultCode == android.app.Activity.RESULT_OK && !accountName.isNullOrBlank()) {
-            connectYoutube(Account(accountName, "com.google"))
-        } else {
-            busy = false
-            notice = "Google account select nahi hua. Account picker se apna Gmail chunein."
-        }
-    }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraGranted = granted
         notice = if (granted) "Camera permission granted." else "Camera permission denied. Settings se Camera permission allow karein."
@@ -166,6 +157,16 @@ fun JustLiveHome() {
                 }
             }
             .addOnFailureListener { e -> busy = false; notice = "Google connection failed: ${e.message ?: "Try again."}" }
+    }
+
+    val accountPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val accountName = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        if (result.resultCode == android.app.Activity.RESULT_OK && !accountName.isNullOrBlank()) {
+            connectYoutube(Account(accountName, "com.google"))
+        } else {
+            busy = false
+            notice = "Google account select nahi hua. Account picker se apna Gmail chunein."
+        }
     }
 
     val bg = Color(0xFF10131D)
