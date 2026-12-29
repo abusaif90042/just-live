@@ -1,7 +1,11 @@
 package com.justlive.app
+
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,41 +17,116 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-class MainActivity: ComponentActivity() {
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { Home() } }
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { JustLiveHome() }
+    }
 }
-@Composable fun Home() {
- var source by remember { mutableStateOf("Camera") }
- var title by remember { mutableStateOf("") }
- var description by remember { mutableStateOf("") }
- val bg=Color(0xFF10131D); val panel=Color(0xFF1B2030); val red=Color(0xFFFF3040)
- MaterialTheme(colorScheme=darkColorScheme(primary=red,background=bg,surface=panel)) {
-  Column(Modifier.fillMaxSize().background(bg).padding(20.dp), verticalArrangement=Arrangement.spacedBy(14.dp)) {
-   Text("JUST LIVE", color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Black)
-   Text("Your YouTube Live Studio",color=Color.LightGray)
-   Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
-    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-     Text("STREAM SOURCE",color=Color.LightGray,fontWeight=FontWeight.Bold)
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-      FilterChip(selected=source=="Camera",onClick={source="Camera"},label={Text("Camera")})
-      FilterChip(selected=source=="Gallery Video",onClick={source="Gallery Video"},label={Text("Gallery Video")})
-     }
-     Text("Camera/video streaming integration pending.",color=Color.Gray,fontSize=12.sp)
+
+@Composable
+fun JustLiveHome() {
+    var source by remember { mutableStateOf("Camera") }
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var thumbnailUri by remember { mutableStateOf<Uri?>(null) }
+    var notice by remember { mutableStateOf("Connect your YouTube account to prepare a broadcast.") }
+
+    val videoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            videoUri = uri
+            source = "Gallery Video"
+            notice = "Video selected. YouTube streaming connection is the next setup step."
+        }
     }
-   }
-   Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(18.dp)) {
-    Column(Modifier.padding(16.dp)) {
-     Text("YOUTUBE CHANNEL",color=Color.LightGray,fontWeight=FontWeight.Bold)
-     OutlinedButton(onClick={},modifier=Modifier.fillMaxWidth()){Text("Connect YouTube channel")}
-     Text("Google sign-in and channel selection pending.",color=Color.Gray,fontSize=12.sp)
+
+    val thumbnailPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            thumbnailUri = uri
+            notice = "Thumbnail selected."
+        }
     }
-   }
-   OutlinedTextField(value=title,onValueChange={title=it},label={Text("Live title")},modifier=Modifier.fillMaxWidth())
-   OutlinedTextField(value=description,onValueChange={description=it},label={Text("Live description")},minLines=3,modifier=Modifier.fillMaxWidth())
-   OutlinedButton(onClick={},modifier=Modifier.fillMaxWidth()){Text("Add thumbnail")}
-   Spacer(Modifier.weight(1f))
-   Button(onClick={},modifier=Modifier.fillMaxWidth().height(54.dp)){Text("GO LIVE",fontWeight=FontWeight.Bold)}
-   Text("UI starter only. YouTube login, streaming and thumbnail upload are not connected yet.",color=Color.Gray,fontSize=11.sp)
-  }
- }
+
+    val bg = Color(0xFF10131D)
+    val panel = Color(0xFF1B2030)
+    val accent = Color(0xFFFF3040)
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = panel)) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(bg).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Text("JUST LIVE", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
+            Text("Your YouTube Live Studio", color = Color.LightGray)
+
+            Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("STREAM SOURCE", color = Color.LightGray, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = source == "Camera", onClick = {
+                            source = "Camera"
+                            notice = "Camera source selected. Camera broadcast integration is not connected yet."
+                        }, label = { Text("Camera") })
+                        FilterChip(selected = source == "Gallery Video", onClick = {
+                            source = "Gallery Video"
+                            videoPicker.launch("video/*")
+                        }, label = { Text("Gallery Video") })
+                    }
+                    Text(
+                        if (videoUri != null) "Gallery video selected" else if (source == "Camera") "Camera selected" else "Choose a video from your gallery.",
+                        color = Color.Gray, fontSize = 12.sp
+                    )
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("YOUTUBE CHANNEL", color = Color.LightGray, fontWeight = FontWeight.Bold)
+                    OutlinedButton(onClick = {
+                        notice = "Google sign-in and channel selection are being connected."
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Connect YouTube channel")
+                    }
+                    Text("Sign in to choose which channel will go live.", color = Color.Gray, fontSize = 12.sp)
+                }
+            }
+
+            OutlinedTextField(
+                value = title, onValueChange = { title = it },
+                label = { Text("Live title") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = description, onValueChange = { description = it },
+                label = { Text("Live description") }, minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedButton(
+                onClick = { thumbnailPicker.launch("image/*") },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (thumbnailUri == null) "Add thumbnail" else "Change thumbnail")
+            }
+
+            Text(notice, color = Color.LightGray, fontSize = 12.sp)
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = { notice = "Live is not available yet. YouTube login and video broadcast integration must be completed first." },
+                enabled = false,
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+            ) {
+                Text("GO LIVE", fontWeight = FontWeight.Bold)
+            }
+            Text(
+                "Setup build: media selection is ready; YouTube sign-in and live broadcasting are still being integrated.",
+                color = Color.Gray, fontSize = 11.sp
+            )
+        }
+    }
 }
