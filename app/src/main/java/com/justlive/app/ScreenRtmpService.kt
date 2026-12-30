@@ -42,7 +42,7 @@ class ScreenRtmpService : Service(), ConnectChecker {
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java) else @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
         val endpoint = intent?.getStringExtra(EXTRA_ENDPOINT).orEmpty()
-        if (resultCode == 0 || data == null || !endpoint.startsWith("rtmps://")) {
+        if (resultCode == 0 || data == null || !(endpoint.startsWith("rtmp://") || endpoint.startsWith("rtmps://"))) {
             stopSelf()
             return START_NOT_STICKY
         }
