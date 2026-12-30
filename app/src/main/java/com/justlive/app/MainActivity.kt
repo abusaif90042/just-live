@@ -73,6 +73,10 @@ fun JustLiveHome() {
     var landscapeMode by remember { mutableStateOf(false) }
     var showVideoSettings by remember { mutableStateOf(false) }
     var screenShareGranted by remember { mutableStateOf(false) }
+    var screenProjectionData by remember { mutableStateOf<Intent?>(null) }
+    var screenProjectionResultCode by remember { mutableIntStateOf(0) }
+    var rtmpEndpoint by remember { mutableStateOf("") }
+    var screenStreaming by remember { mutableStateOf(false) }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -93,10 +97,12 @@ fun JustLiveHome() {
     val screenShareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
             screenShareGranted = true
+            screenProjectionData = result.data
+            screenProjectionResultCode = result.resultCode
             source = "Screen Share"
             cameraOn = false
             cameraController.unbind()
-            notice = "Screen capture permission granted. YouTube live streaming integration is still required."
+            notice = "Screen capture ready. YouTube Live Control Room ka RTMPS URL + stream key enter karke Start screen live dabayein."
         } else notice = "Screen sharing permission cancelled."
     }
 
@@ -208,7 +214,31 @@ fun JustLiveHome() {
                             screenShareLauncher.launch(manager.createScreenCaptureIntent())
                         }, label = { Text("Screen Share") })
                     }
-                    Text(when (source) { "Gallery Video" -> if (videoUri != null) "Gallery video selected" else "Choose a gallery video."; "Screen Share" -> if (screenShareGranted) "Screen capture permission granted; live streaming is not connected yet." else "Phone screen sharing selected."; else -> "Camera selected." }, color = Color.Gray, fontSize = 12.sp)
+                    Text(when (source) { "Gallery Video" -> if (videoUri != null) "Gallery video selected" else "Choose a gallery video."; "Screen Share" -> if (screenShareGranted) "Screen capture permission granted." else "Phone screen sharing selected."; else -> "Camera selected." }, color = Color.Gray, fontSize = 12.sp)
+                    if (source == "Screen Share") {
+                        OutlinedTextField(value = rtmpEndpoint, onValueChange = { rtmpEndpoint = it }, label = { Text("YouTube RTMPS URL + stream key") }, placeholder = { Text("rtmps://.../live2/....") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Button(onClick = {
+                            val data = screenProjectionData
+                            if (data != null && rtmpEndpoint.startsWith("rtmps://")) {
+                                val serviceIntent = Intent(context, ScreenRtmpService::class.java).apply {
+                                    putExtra(ScreenRtmpService.EXTRA_RESULT_CODE, screenProjectionResultCode)
+                                    putExtra(ScreenRtmpService.EXTRA_DATA, data)
+                                    putExtra(ScreenRtmpService.EXTRA_ENDPOINT, rtmpEndpoint.trim())
+                                }
+                                if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(serviceIntent) else context.startService(serviceIntent)
+                                screenStreaming = true
+                                notice = "Screen stream start request sent. YouTube connection must be confirmed."
+                            } else notice = "Pehle screen permission dein aur valid YouTube RTMPS URL + stream key enter karein."
+                        }, enabled = screenShareGranted && !screenStreaming && rtmpEndpoint.startsWith("rtmps://"), modifier = Modifier.fillMaxWidth()) { Text("START SCREEN LIVE") }
+                        OutlinedButton(onClick = {
+                            context.stopService(Intent(context, ScreenRtmpService::class.java))
+                            screenStreaming = false
+                            screenProjectionData = null
+                            screenShareGranted = false
+                            notice = "Screen stream stop request sent."
+                        }, enabled = screenStreaming, modifier = Modifier.fillMaxWidth()) { Text("STOP SCREEN LIVE") }
+                        Text("Note: RTMPS stream key is sensitive. Do not share it with anyone.", color = Color.Gray, fontSize = 11.sp)
+                    }
                     if (source == "Camera") {
                         if (!cameraGranted) {
                             OutlinedButton(onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }) {
