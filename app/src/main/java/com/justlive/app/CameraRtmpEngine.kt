@@ -22,13 +22,20 @@ class CameraRtmpEngine(
         }
     }
 
-    fun start(rtmpUrl: String): Boolean {
+    fun start(rtmpUrl: String, landscape: Boolean, quality: String): Boolean {
         val current = camera ?: run {
             onStatus("Camera preview ready hone ka intezar karein.")
             return false
         }
         if (current.isStreaming) return true
-        if (!current.prepareAudio() || !current.prepareVideo(1280, 720, 2_500_000)) {
+        val base = when (quality) {
+            "480p" -> Triple(854, 480, 1_200_000)
+            "1080p" -> Triple(1920, 1080, 4_500_000)
+            else -> Triple(1280, 720, 2_500_000)
+        }
+        val width = if (landscape) base.first else base.second
+        val height = if (landscape) base.second else base.first
+        if (!current.prepareAudio() || !current.prepareVideo(width, height, base.third)) {
             onStatus("Is phone par audio/video encoder prepare nahi hua.")
             return false
         }
