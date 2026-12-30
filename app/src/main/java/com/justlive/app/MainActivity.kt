@@ -205,22 +205,7 @@ fun JustLiveHome() {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text("STREAM SOURCE", color = Color.LightGray, fontWeight = FontWeight.Bold)
-                        if (source == "Camera" && cameraOn && cameraGranted) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Box {
-                                    IconButton(onClick = { showVideoSettings = true }, modifier = Modifier.size(36.dp)) { Text("HD", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                                    DropdownMenu(expanded = showVideoSettings, onDismissRequest = { showVideoSettings = false }) {
-                                        DropdownMenuItem(text = { Text("480p preview") }, onClick = { previewResolution = "480p"; showVideoSettings = false })
-                                        DropdownMenuItem(text = { Text("720p preview") }, onClick = { previewResolution = "720p"; showVideoSettings = false })
-                                        DropdownMenuItem(text = { Text("1080p preview") }, onClick = { previewResolution = "1080p"; showVideoSettings = false })
-                                        DropdownMenuItem(text = { Text("Portrait (Vertical)") }, onClick = { landscapeMode = false; (context as? ComponentActivity)?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; showVideoSettings = false })
-                                        DropdownMenuItem(text = { Text("Landscape (Horizontal)") }, onClick = { landscapeMode = true; (context as? ComponentActivity)?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; showVideoSettings = false })
-                                    }
-                                }
-                                IconButton(onClick = { frontCamera = !frontCamera; cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA; cameraController.bindToLifecycle(lifecycleOwner); notice = if (frontCamera) "Front camera selected." else "Back camera selected." }, modifier = Modifier.size(36.dp)) { Text("↻", color = Color.White, fontSize = 22.sp) }
-                                IconButton(onClick = { cameraOn = false; cameraController.unbind(); notice = "Camera off." }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White) }
-                            }
-                        }
+
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = source == "Camera", onClick = { source = "Camera"; if (cameraGranted) { cameraOn = true; notice = "Camera selected." } else cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }, label = { Text("Camera") })
@@ -263,19 +248,6 @@ fun JustLiveHome() {
                                 Text("Allow camera access")
                             }
                         } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IconButton(onClick = {
-                                    cameraOn = false
-                                    cameraController.unbind()
-                                    notice = "Camera off."
-                                }, enabled = cameraOn) {
-                                    Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
-                                }
-                                OutlinedButton(onClick = {
-                                    frontCamera = !frontCamera
-                                    cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                                }, enabled = cameraOn) { Text(if (frontCamera) "Front camera" else "Back camera") }
-                            }
                             if (cameraOn) {
                                 Box {
                                     AndroidView(
@@ -286,7 +258,32 @@ fun JustLiveHome() {
                                         modifier = Modifier.fillMaxWidth().height(if (landscapeMode) 260.dp else 220.dp),
                                         update = { it.controller = cameraController }
                                     )
-
+                                    Row(
+                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
+                                        Box {
+                                            IconButton(onClick = { showVideoSettings = true }, modifier = Modifier.size(36.dp)) {
+                                                Text("HD", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            DropdownMenu(expanded = showVideoSettings, onDismissRequest = { showVideoSettings = false }) {
+                                                DropdownMenuItem(text = { Text("480p preview") }, onClick = { previewResolution = "480p"; showVideoSettings = false })
+                                                DropdownMenuItem(text = { Text("720p preview") }, onClick = { previewResolution = "720p"; showVideoSettings = false })
+                                                DropdownMenuItem(text = { Text("1080p preview") }, onClick = { previewResolution = "1080p"; showVideoSettings = false })
+                                                DropdownMenuItem(text = { Text("Portrait (Vertical)") }, onClick = { landscapeMode = false; (context as? ComponentActivity)?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; showVideoSettings = false })
+                                                DropdownMenuItem(text = { Text("Landscape (Horizontal)") }, onClick = { landscapeMode = true; (context as? ComponentActivity)?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; showVideoSettings = false })
+                                            }
+                                        }
+                                        IconButton(onClick = {
+                                            frontCamera = !frontCamera
+                                            cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                                            notice = if (frontCamera) "Front camera selected." else "Back camera selected."
+                                        }, modifier = Modifier.size(36.dp)) { Text("↻", color = Color.White, fontSize = 22.sp) }
+                                        IconButton(onClick = { cameraOn = false; cameraController.unbind(); notice = "Camera off." }, modifier = Modifier.size(36.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
+                                        }
+                                    }
                                 }
                             }
                         }
