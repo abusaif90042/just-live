@@ -221,20 +221,45 @@ fun JustLiveHome() {
                     }
                     Text(when (source) { "Gallery Video" -> if (videoUri != null) "Gallery video selected" else "Choose a gallery video."; "Screen Share" -> if (screenShareGranted) "Screen capture permission granted." else "Phone screen sharing selected."; else -> "Camera selected." }, color = Color.Gray, fontSize = 12.sp)
                     if (source == "Screen Share") {
-                        OutlinedTextField(value = rtmpEndpoint, onValueChange = { rtmpEndpoint = it }, label = { Text("YouTube RTMPS URL + stream key") }, placeholder = { Text("rtmps://.../live2/....") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Text("Just Live YouTube par broadcast aur stream key automatically banayega.", color = Color.Gray, fontSize = 11.sp)
                         Button(onClick = {
                             val data = screenProjectionData
-                            if (data != null && rtmpEndpoint.startsWith("rtmps://")) {
-                                val serviceIntent = Intent(context, ScreenRtmpService::class.java).apply {
-                                    putExtra(ScreenRtmpService.EXTRA_RESULT_CODE, screenProjectionResultCode)
-                                    putExtra(ScreenRtmpService.EXTRA_DATA, data)
-                                    putExtra(ScreenRtmpService.EXTRA_ENDPOINT, rtmpEndpoint.trim())
-                                }
-                                if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(serviceIntent) else context.startService(serviceIntent)
-                                screenStreaming = true
-                                notice = "Screen stream start request sent. YouTube connection must be confirmed."
-                            } else notice = "Pehle screen permission dein aur valid YouTube RTMPS URL + stream key enter karein."
-                        }, enabled = screenShareGranted && !screenStreaming && rtmpEndpoint.startsWith("rtmps://"), modifier = Modifier.fillMaxWidth()) { Text("START SCREEN LIVE") }
+                            val token = accessToken
+                            if (data == null) notice = "Pehle screen sharing permission dein."
+                            else if (token.isNullOrBlank() || selectedChannel == null) notice = "Pehle YouTube account connect karke channel select karein."
+                            else if (title.isBlank()) notice = "Live title likhein."
+                            else if (!micGranted) micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            else if (!screenStreaming) {
+                                busy = true
+                                notice = "YouTube screen broadcast create ho raha hai…"
+                                val liveTitle = title.trim()
+                                val liveDescription = description.trim()
+                                Thread {
+                                    try {
+                                        val ingest = YouTubeLiveApi.createBroadcastAndStream(token, liveTitle, liveDescription)
+                                        val endpoint = ingest.rtmpUrl.trimEnd('/') + "/" + ingest.streamKey
+                                        mainHandler.post {
+                                            try {
+                                                val serviceIntent = Intent(context, ScreenRtmpService::class.java).apply {
+                                                    putExtra(ScreenRtmpService.EXTRA_RESULT_CODE, screenProjectionResultCode)
+                                                    putExtra(ScreenRtmpService.EXTRA_DATA, data)
+                                                    putExtra(ScreenRtmpService.EXTRA_ENDPOINT, endpoint)
+                                                }
+                                                if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(serviceIntent) else context.startService(serviceIntent)
+                                                screenStreaming = true
+                                                busy = false
+                                                notice = "Screen broadcast create ho gaya; RTMP connection establish ho raha hai."
+                                            } catch (e: Exception) {
+                                                busy = false
+                                                notice = "Screen service start failed."
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        mainHandler.post { busy = false; notice = "YouTube broadcast create nahi hua. Account/API settings check karein." }
+                                    }
+                                }.start()
+                            }
+                        }, enabled = screenShareGranted && !screenStreaming && !busy, modifier = Modifier.fillMaxWidth()) { Text("START SCREEN LIVE") }
                         OutlinedButton(onClick = {
                             context.stopService(Intent(context, ScreenRtmpService::class.java))
                             screenStreaming = false
