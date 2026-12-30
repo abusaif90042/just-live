@@ -215,8 +215,25 @@ fun JustLiveHome() {
                                         modifier = Modifier.fillMaxWidth().height(220.dp),
                                         update = { it.controller = cameraController }
                                     )
-                                    IconButton(onClick = { cameraOn = false; cameraController.unbind(); notice = "Camera off." }, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(6.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
+                                    Row(
+                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilledTonalButton(onClick = {
+                                            frontCamera = !frontCamera
+                                            cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                                            cameraController.bindToLifecycle(lifecycleOwner)
+                                            notice = if (frontCamera) "Front camera selected." else "Back camera selected."
+                                        }) {
+                                            Text(if (frontCamera) "Front" else "Flip camera")
+                                        }
+                                        IconButton(onClick = {
+                                            cameraOn = false
+                                            cameraController.unbind()
+                                            notice = "Camera off."
+                                        }) {
+                                            Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
+                                        }
                                     }
                                 }
                             }
