@@ -19,6 +19,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -279,8 +282,18 @@ fun JustLiveHome() {
                                 Box {
                                     AndroidView(
                                         factory = { viewContext -> OpenGlView(viewContext).also { cameraEngine.attach(it) } },
-                                        modifier = Modifier.fillMaxWidth().height(if (landscapeMode) 260.dp else 220.dp)
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(if (landscapeMode) 16f / 9f else 9f / 16f)
                                     )
+                                    Canvas(modifier = Modifier.matchParentSize()) {
+                                        val guide = Color.White.copy(alpha = 0.58f)
+                                        val thirdX = size.width / 3f
+                                        val thirdY = size.height / 3f
+                                        for (i in 1..2) {
+                                            drawLine(guide, Offset(thirdX * i, 0f), Offset(thirdX * i, size.height), strokeWidth = 1.dp.toPx())
+                                            drawLine(guide, Offset(0f, thirdY * i), Offset(size.width, thirdY * i), strokeWidth = 1.dp.toPx())
+                                        }
+                                        drawRect(guide.copy(alpha = 0.75f), topLeft = Offset(size.width * 0.08f, size.height * 0.08f), size = androidx.compose.ui.geometry.Size(size.width * 0.84f, size.height * 0.84f), style = Stroke(width = 1.dp.toPx()))
+                                    }
                                     Row(
                                         modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -362,7 +375,7 @@ fun JustLiveHome() {
                             val ingest = YouTubeLiveApi.createBroadcastAndStream(token, liveTitle, liveDescription)
                             val fullUrl = ingest.rtmpUrl.trimEnd('/') + "/" + ingest.streamKey
                             mainHandler.post {
-                                val started = cameraEngine.start(fullUrl)
+                                val started = cameraEngine.start(fullUrl, landscapeMode, previewResolution)
                                 liveStarting = false
                                 if (started) {
                                     cameraLive = true
