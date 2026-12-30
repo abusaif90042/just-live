@@ -8,10 +8,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.camera.view.PreviewView
-import androidx.camera.view.LifecycleCameraController
-import androidx.camera.core.CameraSelector
+import com.pedro.library.view.OpenGlView
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -80,18 +77,23 @@ fun JustLiveHome() {
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val cameraController = remember { LifecycleCameraController(context) }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraGranted = granted
         notice = if (granted) "Camera permission granted." else "Camera permission denied. Settings se Camera permission allow karein."
     }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    LaunchedEffect(cameraOn, frontCamera, cameraGranted, lifecycleOwner) {
-        if (cameraOn && cameraGranted) {
-            cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-            cameraController.bindToLifecycle(lifecycleOwner)
-        } else cameraController.unbind()
+    var liveStarting by remember { mutableStateOf(false) }
+    var cameraLive by remember { mutableStateOf(false) }
+    var micGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    val cameraEngine = remember {
+        CameraRtmpEngine(context) { status -> mainHandler.post { notice = status } }
+    }
+    DisposableEffect(cameraEngine) {
+        onDispose { cameraEngine.release() }
+    }
+    val micPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micGranted = granted
+        if (!granted) notice = "Live ke liye microphone permission zaroori hai."
     }
 
     val screenShareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -101,7 +103,7 @@ fun JustLiveHome() {
             screenProjectionResultCode = result.resultCode
             source = "Screen Share"
             cameraOn = false
-            cameraController.unbind()
+            
             notice = "Screen capture ready. YouTube Live Control Room ka RTMPS URL + stream key enter karke Start screen live dabayein."
         } else notice = "Screen sharing permission cancelled."
     }
@@ -251,12 +253,8 @@ fun JustLiveHome() {
                             if (cameraOn) {
                                 Box {
                                     AndroidView(
-                                        factory = { viewContext -> PreviewView(viewContext).apply {
-                                            scaleType = PreviewView.ScaleType.FILL_CENTER
-                                            controller = cameraController
-                                        } },
-                                        modifier = Modifier.fillMaxWidth().height(if (landscapeMode) 260.dp else 220.dp),
-                                        update = { it.controller = cameraController }
+                                        factory = { viewContext -> OpenGlView(viewContext).also { cameraEngine.attach(it) } },
+                                        modifier = Modifier.fillMaxWidth().height(if (landscapeMode) 260.dp else 220.dp)
                                     )
                                     Row(
                                         modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
@@ -277,7 +275,7 @@ fun JustLiveHome() {
                                         }
                                         IconButton(onClick = {
                                             frontCamera = !frontCamera
-                                            cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                                            cameraEngine.switchCamera()
                                             notice = if (frontCamera) "Front camera selected." else "Back camera selected."
                                         }, modifier = Modifier.size(36.dp)) { Text("↻", color = Color.White, fontSize = 22.sp) }
                                         IconButton(onClick = { cameraOn = false; cameraController.unbind(); notice = "Camera off." }, modifier = Modifier.size(36.dp)) {
@@ -314,10 +312,57 @@ fun JustLiveHome() {
             OutlinedButton(onClick = { thumbnailPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (thumbnailUri == null) "Add thumbnail" else "Change thumbnail")
             }
-            Button(onClick = { notice = "Live broadcast engine abhi integrate hona baaki hai." }, enabled = false, modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                Text("GO LIVE", fontWeight = FontWeight.Bold)
+            Button(onClick = {
+                if (accessToken.isNullOrBlank() || selectedChannel == null) {
+                    notice = "Pehle YouTube account connect karke channel select karein."
+                } else if (title.isBlank()) {
+                    notice = "Live title likhein."
+                } else if (source != "Camera") {
+                    notice = "Camera live ke liye Camera source select karein. Screen Share ka live flow alag se start karein."
+                } else if (!cameraGranted) {
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                } else if (!micGranted) {
+                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                } else if (!cameraOn) {
+                    cameraOn = true
+                    notice = "Camera preview start ho raha hai. GO LIVE dobara dabayein."
+                } else if (!liveStarting && !cameraLive) {
+                    liveStarting = true
+                    notice = "YouTube broadcast create ho raha hai…"
+                    val token = accessToken!!
+                    val liveTitle = title.trim()
+                    val liveDescription = description.trim()
+                    Thread {
+                        try {
+                            val ingest = YouTubeLiveApi.createBroadcastAndStream(token, liveTitle, liveDescription)
+                            val fullUrl = ingest.rtmpUrl.trimEnd('/') + "/" + ingest.streamKey
+                            mainHandler.post {
+                                val started = cameraEngine.start(fullUrl)
+                                liveStarting = false
+                                if (started) {
+                                    cameraLive = true
+                                    notice = "Broadcast ban gaya. YouTube RTMP connection ho raha hai…"
+                                } else notice = "Camera stream start nahi hua."
+                            }
+                        } catch (e: Exception) {
+                            mainHandler.post {
+                                liveStarting = false
+                                notice = "YouTube Live start failed: ${e.message ?: "Try again."}"
+                            }
+                        }
+                    }.start()
+                }
+            }, enabled = !liveStarting, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Text(if (liveStarting) "STARTING…" else if (cameraLive) "LIVE START REQUESTED" else "GO LIVE", fontWeight = FontWeight.Bold)
             }
-            Text("YouTube account/channel connection added. Live broadcast engine is still pending.", color = Color.Gray, fontSize = 11.sp)
+            if (cameraLive) {
+                OutlinedButton(onClick = {
+                    cameraEngine.stop()
+                    cameraLive = false
+                    notice = "Camera stream stop ki gayi. YouTube broadcast ko Studio mein end karein."
+                }, modifier = Modifier.fillMaxWidth()) { Text("STOP CAMERA LIVE") }
+            }
+            Text("Camera live ke liye YouTube channel, camera aur microphone permission zaroori hai.", color = Color.Gray, fontSize = 11.sp)
         }
 
         if (showChannels) {
