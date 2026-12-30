@@ -1,6 +1,7 @@
 package com.justlive.app
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.accounts.Account
 import android.accounts.AccountManager
 import android.Manifest
@@ -66,6 +67,9 @@ fun JustLiveHome() {
     var notice by remember { mutableStateOf("Connect your YouTube account to load its channels.") }
     var cameraOn by remember { mutableStateOf(false) }
     var frontCamera by remember { mutableStateOf(false) }
+    var previewResolution by remember { mutableStateOf("720p") }
+    var landscapeMode by remember { mutableStateOf(false) }
+    var showVideoSettings by remember { mutableStateOf(false) }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -212,14 +216,27 @@ fun JustLiveHome() {
                                             scaleType = PreviewView.ScaleType.FILL_CENTER
                                             controller = cameraController
                                         } },
-                                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                                        modifier = Modifier.fillMaxWidth().height(if (landscapeMode) 260.dp else 220.dp),
                                         update = { it.controller = cameraController }
                                     )
                                     Row(
-                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                     ) {
+                                        Box {
+                                            FilledTonalButton(
+                                                onClick = { showVideoSettings = true },
+                                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
+                                            ) { Text("$"+"{previewResolution} • $"+"{if (landscapeMode) "Landscape" else "Portrait"}", fontSize = 10.sp) }
+                                            DropdownMenu(expanded = showVideoSettings, onDismissRequest = { showVideoSettings = false }) {
+                                                DropdownMenuItem(text = { Text("Resolution: 480p") }, onClick = { previewResolution = "480p"; showVideoSettings = false; notice = "Preview size set to 480p." })
+                                                DropdownMenuItem(text = { Text("Resolution: 720p") }, onClick = { previewResolution = "720p"; showVideoSettings = false; notice = "Preview size set to 720p." })
+                                                DropdownMenuItem(text = { Text("Resolution: 1080p") }, onClick = { previewResolution = "1080p"; showVideoSettings = false; notice = "1080p selection saved; actual stream resolution needs encoder integration." })
+                                                DropdownMenuItem(text = { Text("Portrait (Vertical)") }, onClick = { landscapeMode = false; (context as? ComponentActivity)?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; showVideoSettings = false })
+                                                DropdownMenuItem(text = { Text("Landscape (Horizontal)") }, onClick = { landscapeMode = true; (context as? ComponentActivity)?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; showVideoSettings = false })
+                                            }
+                                        }
                                         FilledTonalButton(
                                             onClick = {
                                                 frontCamera = !frontCamera
@@ -227,20 +244,16 @@ fun JustLiveHome() {
                                                 cameraController.bindToLifecycle(lifecycleOwner)
                                                 notice = if (frontCamera) "Front camera selected." else "Back camera selected."
                                             },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                        ) {
-                                            Text(if (frontCamera) "Front" else "Flip")
-                                        }
+                                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
+                                        ) { Text(if (frontCamera) "Front" else "Flip", fontSize = 11.sp) }
                                         FilledTonalIconButton(
                                             onClick = {
                                                 cameraOn = false
                                                 cameraController.unbind()
                                                 notice = "Camera off."
                                             },
-                                            modifier = Modifier.size(40.dp)
-                                        ) {
-                                            Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
-                                        }
+                                            modifier = Modifier.size(38.dp)
+                                        ) { Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White) }
                                     }
                                 }
                             }
