@@ -159,7 +159,7 @@ fun JustLiveHome() {
             } catch (e: Exception) { busy = false; notice = "Authorization failed: ${e.message}" }
         } else {
             busy = false
-            notice = "Google authorization cancel hui (result code: " + result.resultCode + "). Sirf configured test account abusaif90042@gmail.com select karke dobara try karein."
+            notice = if (result.resultCode == android.app.Activity.RESULT_CANCELED) "Google authorization cancel hui. Consent screen par Continue/Allow karein. Agar phir bhi cancel ho, Google Cloud OAuth Android client ka package name + SHA-1 aur Test users setting check karni hogi." else "Google authorization failed (result code: ${result.resultCode}). OAuth client configuration check karein."
         }
     }
 
