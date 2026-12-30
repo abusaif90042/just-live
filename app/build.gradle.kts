@@ -1,6 +1,6 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
-android { namespace = "com.justlive.app"; compileSdk = 35
- defaultConfig { applicationId = "com.justlive.app"; minSdk = 26; targetSdk = 35; versionCode = 6; versionName = "0.6.0" }
+android { namespace = "com.justlive.app"; compileSdk = 36
+ defaultConfig { applicationId = "com.justlive.app"; minSdk = 26; targetSdk = 36; versionCode = 6; versionName = "0.6.0" }
  signingConfigs {
   getByName("debug") {
    enableV1Signing = true
