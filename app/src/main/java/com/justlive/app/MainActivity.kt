@@ -23,6 +23,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -178,7 +180,7 @@ fun JustLiveHome() {
     val accent = Color(0xFFFF3040)
 
     MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = panel)) {
-        Column(Modifier.fillMaxSize().background(bg).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("JUST LIVE", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
             Text("Your YouTube Live Studio", color = Color.LightGray)
 
@@ -285,7 +287,6 @@ fun JustLiveHome() {
             OutlinedButton(onClick = { thumbnailPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (thumbnailUri == null) "Add thumbnail" else "Change thumbnail")
             }
-            Spacer(Modifier.weight(1f))
             Button(onClick = { notice = "Live broadcast engine abhi integrate hona baaki hai." }, enabled = false, modifier = Modifier.fillMaxWidth().height(54.dp)) {
                 Text("GO LIVE", fontWeight = FontWeight.Bold)
             }
