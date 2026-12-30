@@ -211,10 +211,10 @@ fun JustLiveHome() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = source == "Camera", onClick = { source = "Camera"; if (cameraGranted) { cameraOn = true; notice = "Camera selected." } else cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }, label = { Text("Camera") })
-                        FilterChip(selected = source == "Gallery Video", onClick = { cameraOn = false; cameraController.unbind(); videoPicker.launch("video/*") }, label = { Text("Gallery Video") })
+                        FilterChip(selected = source == "Gallery Video", onClick = { cameraOn = false; cameraEngine.stop(); videoPicker.launch("video/*") }, label = { Text("Gallery Video") })
                         FilterChip(selected = source == "Screen Share", onClick = {
                             cameraOn = false
-                            cameraController.unbind()
+                            cameraEngine.stop()
                             val manager = context.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
                             screenShareLauncher.launch(manager.createScreenCaptureIntent())
                         }, label = { Text("Screen Share") })
@@ -303,7 +303,7 @@ fun JustLiveHome() {
                                             cameraEngine.switchCamera()
                                             notice = if (frontCamera) "Front camera selected." else "Back camera selected."
                                         }, modifier = Modifier.size(36.dp)) { Text("↻", color = Color.White, fontSize = 22.sp) }
-                                        IconButton(onClick = { cameraOn = false; cameraController.unbind(); notice = "Camera off." }, modifier = Modifier.size(36.dp)) {
+                                        IconButton(onClick = { cameraOn = false; cameraEngine.stop(); notice = "Camera off." }, modifier = Modifier.size(36.dp)) {
                                             Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
                                         }
                                     }
