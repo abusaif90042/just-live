@@ -228,7 +228,7 @@ fun JustLiveHome() {
                                             FilledTonalButton(
                                                 onClick = { showVideoSettings = true },
                                                 contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
-                                            ) { Text("$"+"{previewResolution} • $"+"{if (landscapeMode) "Landscape" else "Portrait"}", fontSize = 10.sp) }
+                                            ) { Text("${previewResolution} • ${if (landscapeMode) "Landscape" else "Portrait"}", fontSize = 10.sp) }
                                             DropdownMenu(expanded = showVideoSettings, onDismissRequest = { showVideoSettings = false }) {
                                                 DropdownMenuItem(text = { Text("Resolution: 480p") }, onClick = { previewResolution = "480p"; showVideoSettings = false; notice = "Preview size set to 480p." })
                                                 DropdownMenuItem(text = { Text("Resolution: 720p") }, onClick = { previewResolution = "720p"; showVideoSettings = false; notice = "Preview size set to 720p." })
