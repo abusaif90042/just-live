@@ -216,22 +216,29 @@ fun JustLiveHome() {
                                         update = { it.controller = cameraController }
                                     )
                                     Row(
-                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                     ) {
-                                        FilledTonalButton(onClick = {
-                                            frontCamera = !frontCamera
-                                            cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                                            cameraController.bindToLifecycle(lifecycleOwner)
-                                            notice = if (frontCamera) "Front camera selected." else "Back camera selected."
-                                        }) {
-                                            Text(if (frontCamera) "Front" else "Flip camera")
+                                        FilledTonalButton(
+                                            onClick = {
+                                                frontCamera = !frontCamera
+                                                cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                                                cameraController.bindToLifecycle(lifecycleOwner)
+                                                notice = if (frontCamera) "Front camera selected." else "Back camera selected."
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(if (frontCamera) "Front" else "Flip")
                                         }
-                                        IconButton(onClick = {
-                                            cameraOn = false
-                                            cameraController.unbind()
-                                            notice = "Camera off."
-                                        }) {
+                                        FilledTonalIconButton(
+                                            onClick = {
+                                                cameraOn = false
+                                                cameraController.unbind()
+                                                notice = "Camera off."
+                                            },
+                                            modifier = Modifier.size(40.dp)
+                                        ) {
                                             Icon(Icons.Default.Close, contentDescription = "Turn camera off", tint = Color.White)
                                         }
                                     }
