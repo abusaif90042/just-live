@@ -72,6 +72,7 @@ fun JustLiveHome() {
     var previewResolution by remember { mutableStateOf("720p") }
     var landscapeMode by remember { mutableStateOf(false) }
     var showVideoSettings by remember { mutableStateOf(false) }
+    var screenShareGranted by remember { mutableStateOf(false) }
     var cameraGranted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -87,6 +88,16 @@ fun JustLiveHome() {
             cameraController.cameraSelector = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             cameraController.bindToLifecycle(lifecycleOwner)
         } else cameraController.unbind()
+    }
+
+    val screenShareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            screenShareGranted = true
+            source = "Screen Share"
+            cameraOn = false
+            cameraController.unbind()
+            notice = "Screen capture permission granted. YouTube live streaming integration is still required."
+        } else notice = "Screen sharing permission cancelled."
     }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -190,8 +201,14 @@ fun JustLiveHome() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = source == "Camera", onClick = { source = "Camera"; if (cameraGranted) { cameraOn = true; notice = "Camera selected." } else cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }, label = { Text("Camera") })
                         FilterChip(selected = source == "Gallery Video", onClick = { cameraOn = false; cameraController.unbind(); videoPicker.launch("video/*") }, label = { Text("Gallery Video") })
+                        FilterChip(selected = source == "Screen Share", onClick = {
+                            cameraOn = false
+                            cameraController.unbind()
+                            val manager = context.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                            screenShareLauncher.launch(manager.createScreenCaptureIntent())
+                        }, label = { Text("Screen Share") })
                     }
-                    Text(if (videoUri != null) "Gallery video selected" else "$source selected", color = Color.Gray, fontSize = 12.sp)
+                    Text(when (source) { "Gallery Video" -> if (videoUri != null) "Gallery video selected" else "Choose a gallery video."; "Screen Share" -> if (screenShareGranted) "Screen capture permission granted; live streaming is not connected yet." else "Phone screen sharing selected."; else -> "Camera selected." }, color = Color.Gray, fontSize = 12.sp)
                     if (source == "Camera") {
                         if (!cameraGranted) {
                             OutlinedButton(onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }) {
@@ -222,8 +239,8 @@ fun JustLiveHome() {
                                         update = { it.controller = cameraController }
                                     )
                                     Row(
-                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                     ) {
                                         Box {
